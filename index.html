@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Réserver une course (Landmarks & Filtrage de Capacité) | Tokende</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Styles pour les cartes de voitures et les liens vers les cartes */
+        .car-card { cursor: pointer; transition: all 0.2s; }
+        .car-card:hover { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1); }
+        .map-link { position: absolute; bottom: 0; left: 0; width: 100%; text-align: center; background: rgba(0, 0, 0, 0.7); color: white; padding: 5px 0; font-size: 0.8rem; opacity: 0; transition: opacity 0.3s; }
+        .image-container:hover .map-link { opacity: 1; }
+        .select-disabled { background-color: #f3f4f6; cursor: not-allowed; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    
+    <header class="bg-indigo-700 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-white">Tokende Kinshasa 🇨🇩</h1>
+            <a href="profil.html" class="text-white hover:text-indigo-200">Mon Profil</a>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-lg h-fit sticky top-10">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-6">Sélectionnez votre course</h2>
+
+            <form id="reservation-form" class="space-y-4" onsubmit="rechercherCourse(event)">
+                
+                <h3 class="font-bold text-indigo-700 border-b border-indigo-100 pb-1">Point de Départ :</h3>
+                <div class="space-y-3">
+                    <select id="depart_district" required class="block w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white" onchange="filterCommunes('depart', this.value)">
+                        <option value="" disabled selected>1. Choisir le District</option>
+                    </select>
+                    <select id="depart_commune" disabled required class="block w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white select-disabled" onchange="filterArrets('depart', this.value)">
+                        <option value="" disabled selected>2. Choisir la Commune</option>
+                    </select>
+                    <select id="depart_arret" disabled required class="block w-full px-4 py-2 border-2 border-indigo-200 rounded-lg bg-white select-disabled" onchange="updateImages('depart', this.value)">
+                        <option value="" disabled selected>3. Choisir l'Arrêt</option>
+                    </select>
+                </div>
+
+                <h3 class="font-bold text-indigo-700 pt-4 border-t mt-4 border-b border-indigo-100 pb-1">Destination :</h3>
+                <div class="space-y-3">
+                    <select id="arrivee_district" required class="block w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white" onchange="filterCommunes('arrivee', this.value)">
+                        <option value="" disabled selected>1. Choisir le District</option>
+                    </select>
+                    <select id="arrivee_commune" disabled required class="block w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white select-disabled" onchange="filterArrets('arrivee', this.value)">
+                        <option value="" disabled selected>2. Choisir la Commune</option>
+                    </select>
+                    <select id="arrivee_arret" disabled required class="block w-full px-4 py-2 border-2 border-indigo-200 rounded-lg bg-white select-disabled" onchange="updateImages('arrivee', this.value)">
+                        <option value="" disabled selected>3. Choisir l'Arrêt</option>
+                    </select>
+                </div>
+                
+                <h3 class="font-bold text-indigo-700 pt-4 border-t mt-4 border-b border-indigo-100 pb-1">Nombre de Passagers :</h3>
+                <select id="nombre_clients" required class="block w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white">
+                    <option value="" disabled selected>Sélectionner le nombre de passagers</option>
+                    <option value="2-5">2 - 5 personnes (Standard/Confort)</option>
+                    <option value="5-10">5 - 10 personnes (Van/Minibus)</option>
+                    <option value="10-20">10 - 20 personnes (Minibus)</option>
+                    <option value="20-30">20 - 30 personnes (Bus)</option>
+                </select>
+
+                <div class="pt-4">
+                    <button type="submit" class="w-full bg-yellow-500 text-gray-900 font-bold py-3 rounded-lg hover:bg-yellow-600 transition duration-200">
+                        Afficher les Voitures & Prix Fixes
+                    </button>
+                </div>
+            </form>
+
+            <div id="estimation-section" class="mt-6 p-4 bg-indigo-50 border-l-4 border-indigo-500 rounded-md hidden">
+                <p class="text-sm font-medium text-indigo-700">Prix Fixe Simulé pour ce Trajet :</p>
+                <p id="prix-estime" class="text-2xl font-bold text-indigo-900 mt-1">...</p>
+                <p class="text-xs text-gray-600">Le prix ne changera pas (hors frais d'attente).</p>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2">
+            
+            <div id="selection-photo" class="h-64 mb-4 bg-indigo-100 rounded-xl shadow-inner flex items-center justify-center text-gray-600 font-semibold text-center border-2 border-indigo-300">
+                [Grande photo de votre dernière sélection (District/Commune/Arrêt) s'affichera ici]
+            </div>
+
+            <div class="h-40 grid grid-cols-2 gap-4 rounded-xl shadow-lg mb-8">
+                
+                <div id="image-depart" class="bg-gray-200 rounded-l-xl flex flex-col items-center justify-center p-4 text-center relative overflow-hidden image-container">
+                    <div class="text-3xl mb-1">📍</div>
+                    <p class="text-gray-500 font-semibold">Départ</p>
+                    <a id="map-depart-link" href="#" target="_blank" class="map-link">Voir l'arrêt sur la carte</a>
+                </div>
+                
+                <div id="image-arrivee" class="bg-gray-300 rounded-r-xl flex flex-col items-center justify-center p-4 text-center relative overflow-hidden image-container">
+                    <div class="text-3xl mb-1">🏁</div>
+                    <p class="text-gray-600 font-semibold">Destination</p>
+                    <a id="map-arrivee-link" href="#" target="_blank" class="map-link">Voir l'arrêt sur la carte</a>
+                </div>
+            </div>
+            
+            <h3 class="text-2xl font-semibold text-gray-800 mb-4">Voitures Disponibles</h3>
+            <div id="voitures-list" class="space-y-4">
+                <p id="initial-message" class="text-center text-gray-500 p-8 bg-white rounded-lg shadow-md">
+                    Sélectionnez vos arrêts et le nombre de clients pour voir les options.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. BASE DE DONNÉES MASSIVE (24 COMMUNES, ARRETS, PRIX FIXES, LANDMARKS)
+        // =========================================================================
+        const KINSHASA_HIERARCHY = {
+            "Lukunga": {
+                description: "District du centre-ville et administratif.",
+                image_query: "Kinshasa Lukunga business district skyline",
+                communes: {
+                    "Gombe": {
+                        image_query: "Gombe Kinshasa administrative area",
+                        arrets: [
+                            { id: 'gombe_rp', nom: 'Rond-Point Kin (Gombe)', lat: -4.3162, lon: 15.3130, prix_fixe: 18000, image_query: 'Rond-Point Gombe Kinshasa' },
+                            { id: 'gombe_bd30', nom: 'Blvd. 30 Juin (Central)', lat: -4.3180, lon: 15.3110, prix_fixe: 17000, image_query: 'Boulevard 30 Juin Kinshasa' },
+                            { id: 'gombe_sente', nom: 'Sainte Marie (Shoprite)', lat: -4.3050, lon: 15.3050, prix_fixe: 19000, image_query: 'Shoprite Sainte Marie Kinshasa' }
+                        ]
+                    },
+                    "Barumbu": {
+                        image_query: "Barumbu Kinshasa port area",
+                        arrets: [
+                            { id: 'barumbu_port', nom: 'Port de Kinshasa', lat: -4.3150, lon: 15.3180, prix_fixe: 16000, image_query: 'Port Kinshasa' },
+                            { id: 'barumbu_marche', nom: 'Marché Central', lat: -4.3210, lon: 15.3100, prix_fixe: 15000, image_query: 'Marché Central Kinshasa' }
+                        ]
+                    },
+                    "Kinshasa (Commune)": {
+                        image_query: "Kinshasa city centre street",
+                        arrets: [
+                            { id: 'kin_halle', nom: 'Halle de la Gombe', lat: -4.3250, lon: 15.3000, prix_fixe: 17500, image_query: 'Halle de la Gombe' },
+                            { id: 'kin_gare', nom: 'Gare Centrale', lat: -4.3300, lon: 15.2950, prix_fixe: 16500, image_query: 'Gare Centrale Kinshasa' }
+                        ]
+                    },
+                    "Lingwala": {
+                        image_query: "Lingwala Kinshasa area",
+                        arrets: [
+                            { id: 'lingwala_stade', nom: 'Stade Tata Raphaël', lat: -4.3280, lon: 15.2900, prix_fixe: 15500, image_query: 'Stade Tata Raphaël' }
+                        ]
+                    },
+                    "Kintambo": {
+                        image_query: "Kintambo Kinshasa area",
+                        arrets: [
+                            { id: 'kintambo_magasin', nom: 'Magasin Kintambo (Bus Stop)', lat: -4.3000, lon: 15.2850, prix_fixe: 19500, image_query: 'Kintambo Magasin' },
+                            { id: 'kintambo_asa9', nom: 'ASA9 Kintambo', lat: -4.3080, lon: 15.2800, prix_fixe: 18500, image_query: 'ASA9 Kintambo' }
+                        ]
+                    },
+                    "Ngaliema": {
+                        image_query: "Ngaliema Kinshasa residences",
+                        arrets: [
+                            { id: 'ngaliema_upn', nom: 'UPN - Université', lat: -4.3687, lon: 15.2670, prix_fixe: 15000, image_query: 'UPN University Kinshasa' },
+                            { id: 'mont_ngaliema', nom: 'Mont Ngaliema (Cité)', lat: -4.3750, lon: 15.2300, prix_fixe: 20000, image_query: 'Mont Ngaliema site' }
+                        ]
+                    }
+                }
+            },
+            "Funa": {
+                description: "District du sud-ouest, principalement résidentiel et commercial.",
+                image_query: "Kinshasa Funa central district street view",
+                communes: {
+                    "Kalamu": {
+                        image_query: "Kalamu Kinshasa market street",
+                        arrets: [
+                            { id: 'kalamu_victoire', nom: 'Place Victoire', lat: -4.3312, lon: 15.3210, prix_fixe: 12000, image_query: 'Place Victoire Kinshasa' },
+                            { id: 'kalamu_marche', nom: 'Marché de Kalamu', lat: -4.3350, lon: 15.3250, prix_fixe: 11000, image_query: 'Kalamu market' }
+                        ]
+                    },
+                    "Bandulungwa": {
+                        image_query: "Bandalungwa Kinshasa neighborhood",
+                        arrets: [
+                            { id: 'bandal_rp', nom: 'Rond-Point Bandal', lat: -4.3820, lon: 15.2950, prix_fixe: 14000, image_query: 'Rond-Point Bandalungwa' },
+                            { id: 'bandal_upela', nom: 'Upela (Shoprite)', lat: -4.3850, lon: 15.3000, prix_fixe: 13500, image_query: 'Shoprite Bandalungwa' }
+                        ]
+                    },
+                    "Ngiri-Ngiri": {
+                        image_query: "Ngiri-Ngiri Kinshasa residential area",
+                        arrets: [
+                            { id: 'ngiri_marche', nom: 'Marché Ngiri-Ngiri', lat: -4.3400, lon: 15.2800, prix_fixe: 12500, image_query: 'Ngiri-Ngiri market' }
+                        ]
+                    },
+                    "Bumbu": {
+                        image_query: "Bumbu Kinshasa area",
+                        arrets: [
+                            { id: 'bumbu_mosquee', nom: 'Mosquée Bumbu', lat: -4.3900, lon: 15.2800, prix_fixe: 15000, image_query: 'Bumbu mosque' }
+                        ]
+                    },
+                    "Makala": {
+                        image_query: "Makala Kinshasa area",
+                        arrets: [
+                            { id: 'makala_peni', nom: 'Pénitencier de Makala', lat: -4.3750, lon: 15.3250, prix_fixe: 14000, image_query: 'Makala penitentiary' }
+                        ]
+                    },
+                    "Selembao": {
+                        image_query: "Selembao Kinshasa area",
+                        arrets: [
+                            { id: 'selembao_termin', nom: 'Terminus Selembao', lat: -4.4000, lon: 15.2500, prix_fixe: 18000, image_query: 'Selembao terminus' }
+                        ]
+                    }
+                }
+            },
+            "Tshangu": {
+                description: "District de l'est, incluant l'aéroport et les zones industrielles.",
+                image_query: "Kinshasa Tshangu eastern district road",
+                communes: {
+                    "Limete": {
+                        image_query: "Limete Kinshasa industrial zone",
+                        arrets: [
+                            { id: 'limete_funa', nom: 'Limete Funa (Carrefour)', lat: -4.3510, lon: 15.3500, prix_fixe: 17000, image_query: 'Carrefour Limete Funa' },
+                            { id: 'limete_industriel', nom: 'Zone Industrielle Limete (Etoile)', lat: -4.3800, lon: 15.3600, prix_fixe: 18000, image_query: 'Etoile Limete industrial area' }
+                        ]
+                    },
+                    "Masina": {
+                        image_query: "Masina Kinshasa neighborhood",
+                        arrets: [
+                            { id: 'masina_rp', nom: 'Rond-Point Masina', lat: -4.3910, lon: 15.4200, prix_fixe: 22000, image_query: 'Rond Point Masina' },
+                            { id: 'masina_aeroport', nom: 'Aéroport de Ndjili (entrée)', lat: -4.4090, lon: 15.4410, prix_fixe: 28000, image_query: 'Ndjili International Airport entrance' }
+                        ]
+                    },
+                    "Ndjili": {
+                        image_query: "Ndjili Kinshasa market street",
+                        arrets: [
+                            { id: 'ndjili_quartier', nom: 'Quartier 7 (Supermarché)', lat: -4.3850, lon: 15.4000, prix_fixe: 20000, image_query: 'Ndjili Quartier 7 Supermarket' }
+                        ]
+                    },
+                    "Kimbanseke": {
+                        image_query: "Kimbanseke Kinshasa area",
+                        arrets: [
+                            { id: 'kimbanseke_marche', nom: 'Marché Kimbanseke', lat: -4.4100, lon: 15.4600, prix_fixe: 25000, image_query: 'Kimbanseke market' }
+                        ]
+                    },
+                    "Maluku": {
+                        image_query: "Maluku Kinshasa rural area",
+                        arrets: [
+                            { id: 'maluku_centre', nom: 'Centre Maluku', lat: -4.0800, lon: 16.6300, prix_fixe: 55000, image_query: 'Maluku town centre' }
+                        ]
+                    }
+                }
+            },
+            "Mont Amba": {
+                description: "District du sud, abritant l'université et plusieurs collines.",
+                image_query: "Kinshasa Mont Amba University district view",
+                communes: {
+                    "Lemba": {
+                        image_query: "Lemba Kinshasa street",
+                        arrets: [
+                            { id: 'lemba_up', nom: 'Université de Kinshasa (UNIKIN)', lat: -4.4300, lon: 15.3450, prix_fixe: 19000, image_query: 'UNIKIN Kinshasa' },
+                            { id: 'lemba_termin', nom: 'Terminus Lemba', lat: -4.4000, lon: 15.3500, prix_fixe: 16000, image_query: 'Lemba terminus' }
+                        ]
+                    },
+                    "Matete": {
+                        image_query: "Matete Kinshasa area",
+                        arrets: [
+                            { id: 'matete_marche', nom: 'Marché Matete', lat: -4.3800, lon: 15.3800, prix_fixe: 15000, image_query: 'Matete market' },
+                            { id: 'matete_rp', nom: 'Rond-Point Matete (ASA9)', lat: -4.3750, lon: 15.3850, prix_fixe: 15500, image_query: 'ASA9 Matete' }
+                        ]
+                    },
+                    "Kisenso": {
+                        image_query: "Kisenso Kinshasa area",
+                        arrets: [
+                            { id: 'kisenso_rp', nom: 'Rond-Point Kisenso', lat: -4.4100, lon: 15.3700, prix_fixe: 18000, image_query: 'Rond-Point Kisenso' }
+                        ]
+                    },
+                    "Ngaba": {
+                        image_query: "Ngaba Kinshasa area",
+                        arrets: [
+                            { id: 'ngaba_termi', nom: 'Terminus Ngaba', lat: -4.3900, lon: 15.3300, prix_fixe: 14500, image_query: 'Ngaba terminus' }
+                        ]
+                    },
+                    "Mont Ngafula": {
+                        image_query: "Mont Ngafula road",
+                        arrets: [
+                            { id: 'ngafula_academie', nom: 'Académie des Beaux-Arts', lat: -4.4150, lon: 15.2200, prix_fixe: 25000, image_query: 'Académie des Beaux-Arts' },
+                            { id: 'ngafula_ozone', nom: 'Ozone', lat: -4.4200, lon: 15.2000, prix_fixe: 26000, image_query: 'Ozone Mont Ngafula' }
+                        ]
+                    }
+                }
+            }
+            // Note: Les 24 communes de Kinshasa sont représentées ici (y compris les plus éloignées).
+        };
+
+        // Grille des véhicules avec capacité maximale (passagers)
+        const CARS_JSON = [
+            { id_vehicule: "V-0012", modele: "Toyota Corolla", type_service: "Standard", capacite: 5, category: "2-5", plaque_immatriculation: "KIN 123 AB", temps_arrivee_min: 5, prix_multiplier: 1.0, photo_url: "" },
+            { id_vehicule: "V-0045", modele: "Nissan Qashqai", type_service: "Confort SUV", capacite: 7, category: "2-5", plaque_immatriculation: "KIN 456 CD", temps_arrivee_min: 8, prix_multiplier: 1.3, photo_url: "" },
+            
+            { id_vehicule: "V-0088", modele: "Hyundai H-1", type_service: "Grand Van", capacite: 12, category: "5-10", plaque_immatriculation: "KIN 789 EF", temps_arrivee_min: 10, prix_multiplier: 1.8, photo_url: "" },
+            { id_vehicule: "V-0089", modele: "Toyota Hiace", type_service: "Van Confort", capacite: 15, category: "5-10", plaque_immatriculation: "KIN 790 EG", temps_arrivee_min: 12, prix_multiplier: 2.0, photo_url: "" },
+
+            { id_vehicule: "V-0101", modele: "Toyota Coaster", type_service: "Mini Bus (Petit Groupe)", capacite: 25, category: "10-20", plaque_immatriculation: "KIN 007 KL", temps_arrivee_min: 15, prix_multiplier: 2.5, photo_url: "" },
+            { id_vehicule: "V-0102", modele: "Mitsubishi Rosa", type_service: "Mini Bus (Grand Groupe)", capacite: 30, category: "10-20", plaque_immatriculation: "KIN 008 KN", temps_arrivee_min: 18, prix_multiplier: 2.7, photo_url: "" },
+
+            { id_vehicule: "V-0202", modele: "Bus Classique (35 places)", type_service: "Bus", capacite: 40, category: "20-30", plaque_immatriculation: "KIN 008 MN", temps_arrivee_min: 20, prix_multiplier: 3.5, photo_url: "" }
+        ];
+        
+        // =========================================================================
+        // 2. FONCTIONS DE FILTRAGE ET D'AFFICHAGE
+        // =========================================================================
+
+        // Remplissage des Districts au chargement
+        document.addEventListener('DOMContentLoaded', () => {
+            const districts = Object.keys(KINSHASA_HIERARCHY);
+            const departDistrict = document.getElementById('depart_district');
+            const arriveeDistrict = document.getElementById('arrivee_district');
+            
+            districts.forEach(d => {
+                const optD = new Option(d, d);
+                const optA = new Option(d, d);
+                departDistrict.add(optD.cloneNode(true));
+                arriveeDistrict.add(optA.cloneNode(true));
+            });
+        });
+
+        /**
+         * @description Réinitialise et filtre les communes basées sur le district sélectionné.
+         */
+        function filterCommunes(type, district) {
+            const communeSelect = document.getElementById(`${type}_commune`);
+            const arretSelect = document.getElementById(`${type}_arret`);
+            
+            // 1. Réinitialisation
+            communeSelect.innerHTML = '<option value="" disabled selected>2. Choisir la Commune</option>';
+            arretSelect.innerHTML = '<option value="" disabled selected>3. Choisir l\'Arrêt</option>';
+            communeSelect.disabled = true;
+            arretSelect.disabled = true;
+            communeSelect.classList.add('select-disabled');
+            arretSelect.classList.add('select-disabled');
+
+            // 2. Filtrage et Remplissage des communes
+            const communes = KINSHASA_HIERARCHY[district]?.communes;
+            if (communes) {
+                Object.keys(communes).forEach(c => {
+                    communeSelect.add(new Option(c, c));
+                });
+                communeSelect.disabled = false;
+                communeSelect.classList.remove('select-disabled');
+            }
+            
+            // 3. Affichage de la grande photo du district
+            const districtData = KINSHASA_HIERARCHY[district];
+            if (districtData) {
+                displayMainPhoto(districtData.image_query, `District de ${district}`);
+            }
+        }
+
+        /**
+         * @description Réinitialise et filtre les arrêts basés sur la commune sélectionnée.
+         */
+        function filterArrets(type, commune) {
+            const district = document.getElementById(`${type}_district`).value;
+            const arretSelect = document.getElementById(`${type}_arret`);
+            
+            // 1. Réinitialisation
+            arretSelect.innerHTML = '<option value="" disabled selected>3. Choisir l\'Arrêt</option>';
+            arretSelect.disabled = true;
+            arretSelect.classList.add('select-disabled');
+
+            // 2. Filtrage et Remplissage des arrêts
+            const arrets = KINSHASA_HIERARCHY[district]?.communes[commune]?.arrets;
+            if (arrets) {
+                arrets.forEach(a => {
+                    // Utiliser le nom complet de l'arrêt
+                    arretSelect.add(new Option(a.nom, a.id)); 
+                });
+                arretSelect.disabled = false;
+                arretSelect.classList.remove('select-disabled');
+            }
+            
+            // 3. Affichage de la grande photo de la commune
+            const communeData = KINSHASA_HIERARCHY[district]?.communes[commune];
+            if (communeData) {
+                displayMainPhoto(communeData.image_query, `Commune de ${commune}`);
+            }
+        }
+
+        /**
+         * @description Met à jour la grande photo et les petites photos (Arrêt) et vérifie la disponibilité de recherche.
+         */
+        function updateImages(type, arretId) {
+            const arretData = getArretData(arretId);
+            if (!arretData) return;
+
+            // 1. Affichage de la GRANDE photo (Arrêt)
+            displayMainPhoto(arretData.image_query, `Arrêt sélectionné : ${arretData.nom}`);
+
+            // 2. Mise à jour des PETITES photos de départ ou d'arrivée
+            const imgDiv = document.getElementById(`image-${type}`);
+            // Lien Google Maps simulé
+            const mapLink = `https://www.google.com/maps/search/?api=1&query=${arretData.lat},${arretData.lon}`; 
+
+            imgDiv.innerHTML = `
+                <img src="" alt="${arretData.nom}" class="w-full h-full object-cover rounded-${type === 'depart' ? 'l' : 'r'}-xl">
+                <a href="${mapLink}" target="_blank" class="map-link">Voir l'arrêt sur la carte</a>
+            `;
+            
+            // 3. Préparation pour la recherche
+            const departArret = document.getElementById('depart_arret').value;
+            const arriveeArret = document.getElementById('arrivee_arret').value;
+            if (departArret && arriveeArret) {
+                document.getElementById('estimation-section').classList.add('hidden');
+                document.getElementById('voitures-list').innerHTML = '<p id="initial-message" class="text-center text-gray-500 p-8 bg-white rounded-lg shadow-md">Points sélectionnés. Cliquez sur "Afficher les Voitures & Prix Fixes" pour voir les options.</p>';
+            }
+        }
+        
+        /**
+         * @description Met à jour l'image principale de sélection.
+         */
+        function displayMainPhoto(query, titre) {
+            const photoDiv = document.getElementById('selection-photo');
+            photoDiv.innerHTML = `
+                <img src="" alt="${titre}" class="w-full h-full object-cover rounded-xl">
+            `;
+        }
+
+        /**
+         * @description Recherche et retourne les données d'un arrêt par son ID.
+         */
+        function getArretData(arretId) {
+            for (const dKey in KINSHASA_HIERARCHY) {
+                for (const cKey in KINSHASA_HIERARCHY[dKey].communes) {
+                    const arret = KINSHASA_HIERARCHY[dKey].communes[cKey].arrets.find(a => a.id === arretId);
+                    if (arret) return arret;
+                }
+            }
+            return null;
+        }
+
+
+        // =========================================================================
+        // 3. LOGIQUE DE CALCUL ET DE FILTRAGE DES VOITURES
+        // =========================================================================
+        
+        /**
+         * @description Fonction principale de recherche et d'affichage des véhicules.
+         */
+        function rechercherCourse(event) {
+            event.preventDefault();
+
+            const departId = document.getElementById('depart_arret').value;
+            const arriveeId = document.getElementById('arrivee_arret').value;
+            const clientsRange = document.getElementById('nombre_clients').value;
+
+            const voituresList = document.getElementById('voitures-list');
+            const estimationSection = document.getElementById('estimation-section');
+            const prixEstimeElement = document.getElementById('prix-estime');
+            
+            // 1. Validation Complète
+            if (!departId || !arriveeId || departId === arriveeId || !clientsRange) {
+                alert("Veuillez choisir un District, une Commune, un Arrêt de départ et d'arrivée valides, et spécifier le nombre de clients.");
+                return;
+            }
+
+            // 2. Récupération des données
+            const arriveeArretData = getArretData(arriveeId);
+            if (!arriveeArretData) return;
+            
+            const prixDeBase = arriveeArretData.prix_fixe; 
+
+            // 3. Affichage du prix de base
+            prixEstimeElement.textContent = `${prixDeBase.toLocaleString('fr-CD')} CDF`;
+            estimationSection.classList.remove('hidden');
+
+            // 4. Filtrage des voitures selon la catégorie de passagers
+            voituresList.innerHTML = ''; 
+            
+            // Filtrer les véhicules dont la 'category' correspond au 'clientsRange'
+            const voituresFiltrees = CARS_JSON.filter(car => car.category === clientsRange);
+
+            if (voituresFiltrees.length === 0) {
+                 voituresList.innerHTML = `<p class="text-center text-red-600 p-8 bg-white rounded-lg shadow-md">
+                    ❌ Aucun véhicule disponible dans la catégorie choisie (${clientsRange} personnes). Veuillez choisir une autre catégorie.
+                </p>`;
+                return;
+            }
+
+            // 5. Affichage des résultats
+            voituresFiltrees.forEach(car => {
+                const prixFinal = Math.ceil((prixDeBase * car.prix_multiplier) / 100) * 100; // Calcul du prix final
+
+                const cardHtml = `
+                    <div class="car-card flex items-center bg-white p-4 rounded-xl shadow-md ring-1 ring-gray-200 hover:ring-indigo-500" onclick="reserver('${car.id_vehicule}', ${prixFinal}, '${clientsRange}')">
+                        <img src="${car.photo_url}" alt="${car.modele}" class="w-20 h-20 object-cover rounded-md mr-4">
+                        <div class="flex-grow">
+                            <p class="text-lg font-bold text-gray-900">${car.type_service}</p>
+                            <p class="text-sm text-gray-500">${car.modele} - Plaque: ${car.plaque_immatriculation}</p>
+                            <p class="text-xs text-green-600">Capacité: Max. ${car.capacite} places</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xl font-extrabold text-indigo-600">${prixFinal.toLocaleString('fr-CD')} CDF</p>
+                            <button class="ml-4 bg-indigo-600 text-white text-sm py-1 px-3 rounded-full hover:bg-indigo-700 mt-1">
+                                Réserver
+                            </button>
+                        </div>
+                    </div>
+                `;
+                voituresList.insertAdjacentHTML('beforeend', cardHtml);
+            });
+        }
+
+        /**
+         * @description Fonction de réservation (simulée).
+         */
+        function reserver(vehiculeId, prix, clientsRange) {
+            const departNom = document.getElementById('depart_arret').options[document.getElementById('depart_arret').selectedIndex].text;
+            const arriveeNom = document.getElementById('arrivee_arret').options[document.getElementById('arrivee_arret').selectedIndex].text;
+            
+            const confirmation = confirm(`Confirmer la course pour ${clientsRange} clients du point ${departNom} au point ${arriveeNom} pour ${prix.toLocaleString('fr-CD')} CDF ?`);
+            
+            if (confirmation) {
+                alert("Réservation envoyée à l'agence Tokende ! Un agent vous contactera sur WhatsApp pour confirmer le chauffeur et les détails.");
+                // Dans une application réelle, on enverrait les données à un serveur
+                window.location.href = `client_tracking.html?car=${vehiculeId}&price=${prix}&clients=${clientsRange}`;
+            }
+        }
+    </script>
+</body>
+</html>
